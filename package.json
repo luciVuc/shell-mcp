@@ -1,5 +1,5 @@
 {
-  "name": "shell-mcp",
+  "name": "@lucid-spark/shell-mcp",
   "version": "1.0.0",
   "description": "MCP (Model Context Protocol) server for shell command execution and system operations",
   "main": "dist/server.js",
