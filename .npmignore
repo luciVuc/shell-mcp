@@ -1,0 +1,28 @@
+# Development and test files
+test/
+*.test.ts
+*.test.js
+
+# Documentation website
+docs/
+
+# Build and IDE files
+.DS_Store
+.env
+.env.example
+.git/
+.gitignore
+node_modules/
+
+# Configuration files
+tsconfig.json
+
+# CI/CD
+.github/
+
+# Misc
+*.md
+!README.md
+
+# Package lock (npm prefers to regenerate)
+package-lock.json

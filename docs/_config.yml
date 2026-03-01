@@ -1,0 +1,64 @@
+# Jekyll Configuration for GitHub Pages
+# Shell MCP Documentation
+
+# Site settings
+title: Shell MCP
+description: "AI-Powered System Automation via Model Context Protocol"
+baseurl: "/shell-mcp"
+url: "https://[your-username].github.io"
+
+# Repository
+repository: "[your-username]/shell-mcp"
+
+# Build settings
+markdown: kramdown
+theme: null
+
+# Exclude from processing
+exclude:
+  - README.md
+  - node_modules/
+  - vendor/
+
+# Include files
+include:
+  - _config.yml
+
+# Sass/SCSS settings (if you want to use them in future)
+sass:
+  style: compressed
+
+# Plugins (GitHub Pages compatible)
+plugins:
+  - jekyll-seo-tag
+  - jekyll-sitemap
+
+# SEO settings
+twitter:
+  username: [your-twitter]
+  card: summary
+
+author:
+  name: [Your Name]
+  twitter: [your-twitter]
+
+# Timezone
+timezone: UTC
+
+# Encoding
+encoding: utf-8
+
+# Defaults
+defaults:
+  - scope:
+      path: ""
+    values:
+      layout: default
+
+# Keep files
+keep_files:
+  - css
+  - js
+
+# Conversion
+highlighter: rouge

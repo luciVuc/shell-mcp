@@ -1,0 +1,49 @@
+{
+  "name": "shell-mcp",
+  "version": "1.0.0",
+  "description": "MCP (Model Context Protocol) server for shell command execution and system operations",
+  "main": "dist/server.js",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/luciVuc/shell-mcp.git"
+  },
+  "scripts": {
+    "build": "tsc",
+    "start": "node .",
+    "dev": "tsx src/server.ts",
+    "test": "tsx test/integration.test.ts",
+    "test:client": "tsx test/client.test.ts",
+    "test:debug": "tsx test/debug.test.ts",
+    "inspector": "npx @modelcontextprotocol/inspector npm run dev",
+    "format:staged": "pretty-quick --staged --no-restage --verbose",
+    "format": "prettier --write \"*.{ts,tsx,css,js,md,json,yml,yaml}\"",
+    "clean": "rm -rf dist",
+    "prepare": "npm run build",
+    "prestart": "npm run build",
+    "watch": "tsc --watch"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "shell",
+    "command-execution",
+    "automation",
+    "system-operations"
+  ],
+  "author": "LV",
+  "license": "MIT",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.27.1",
+    "dotenv": "^17.3.1",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "^25.3.0",
+    "prettier": "^3.8.1",
+    "pretty-quick": "^4.2.2",
+    "ts-node": "^10.9.2",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.3"
+  }
+}
