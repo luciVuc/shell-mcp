@@ -278,7 +278,6 @@ Each includes:
 ### To Deploy
 
 1. Update placeholders in these files:
-   - `index.html`: Replace `[your-username]`
    - `_config.yml`: Update url and repository
    - `404.html`: Update GitHub link
    - `README.md`: Update deployment URL
@@ -294,7 +293,7 @@ Each includes:
 
 4. Wait 1-3 minutes for deployment
 
-5. Visit: `https://[your-username].github.io/shell-mcp/`
+5. Visit: `https://lucivuc.github.io/shell-mcp/`
 
 ### To Customize Colors
 
@@ -402,6 +401,6 @@ The website mirrors your comprehensive README content but presents it in a moder
 
 ---
 
-**Website URL** (after deployment): `https://[your-username].github.io/shell-mcp/`
+**Website URL** (after deployment): `https://lucivuc.github.io/shell-mcp/`
 
 **Built with**: Pure HTML, CSS, JavaScript - No frameworks required!

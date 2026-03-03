@@ -5,10 +5,10 @@
 title: Shell MCP
 description: "AI-Powered System Automation via Model Context Protocol"
 baseurl: "/shell-mcp"
-url: "https://[your-username].github.io"
+url: "https://lucivuc.github.io"
 
 # Repository
-repository: "[your-username]/shell-mcp"
+repository: "lucivuc/shell-mcp"
 
 # Build settings
 markdown: kramdown

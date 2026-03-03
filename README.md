@@ -2,7 +2,7 @@
 
 A production-ready MCP (Model Context Protocol) server that provides shell command execution and system operations capabilities.
 
-> **📚 [View the complete documentation website](https://[your-username].github.io/shell-mcp/)** for an enhanced reading experience with interactive examples and guides.
+> **📚 [View the complete documentation website](https://lucivuc.github.io/shell-mcp/)** for an enhanced reading experience with interactive examples and guides.
 
 ## Table of Contents
 
@@ -1457,7 +1457,7 @@ Key points:
 
 ### 🌐 Online Documentation
 
-**[View the complete documentation website →](https://[your-username].github.io/shell-mcp/)**
+**[View the complete documentation website →](https://lucivuc.github.io/shell-mcp/)**
 
 A comprehensive, user-friendly documentation site with:
 
