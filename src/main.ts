@@ -1,3 +1,5 @@
+#!/usr/bin/env node
+
 import { Logger } from "@/utils";
 import { ShellMCPServer } from "@/server";
 import { IServerConfig, TransportType } from "@/types";

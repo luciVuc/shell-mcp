@@ -1,12 +1,15 @@
 {
   "name": "@lucid-spark/shell-mcp",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "MCP (Model Context Protocol) server for shell command execution and system operations",
   "main": "dist/main.js",
   "type": "module",
   "bin": {
     "shell-mcp": "dist/main.js"
   },
+  "files": [
+    "dist"
+  ],
   "repository": {
     "type": "git",
     "url": "git+https://github.com/luciVuc/shell-mcp.git"
