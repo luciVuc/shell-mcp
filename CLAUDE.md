@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-Shell MCP is a Model Context Protocol (MCP) server that provides shell command execution and system operations capabilities to AI assistants. It uses the `@modelcontextprotocol/sdk` and communicates via stdio transport.
+Shell MCP is a Model Context Protocol (MCP) server that provides shell command execution and system operations capabilities to AI assistants. It uses the `@modelcontextprotocol/sdk` and supports multiple transports: stdio (default), SSE, and Streamable HTTP.
 
 ## Common Commands
 
@@ -18,7 +18,13 @@ npm run dev
 # Start production server
 npm start
 
-# Run all integration tests
+# Run unit tests (vitest)
+npm run test:unit
+
+# Run unit tests in watch mode
+npm run test:unit:watch
+
+# Run integration tests
 npm test
 
 # Run specific test files
@@ -43,17 +49,17 @@ npm run format
 
 The server follows a modular architecture with tool handlers registered in a central registry:
 
-- **`src/main.ts`** - Application entry point. Handles configuration from environment variables, graceful shutdown, and error handling.
+- **`src/main.ts`** - Application entry point. Parses environment variables (TRANSPORT, PORT, HOST, MCP_ENDPOINT, SANDBOX_MODE, COMMAND_TIMEOUT, ALLOW_SUDO, SUDO_PASSWORD, DEBUG, AUDIT_LOG), validates configuration, handles graceful shutdown and error handling.
 
-- **`src/server.ts`** - MCP server class. Sets up stdio transport, initializes tool registry, and handles protocol messages (`tools/list`, `tools/call`).
+- **`src/server.ts`** - MCP server class (`ShellMCPServer`). Supports three transports: stdio, SSE, and Streamable HTTP. Uses `createMcpExpressApp()` for HTTP transports with DNS rebinding protection. Manages HTTP server lifecycle and session routing.
 
-- **`src/types/`** - TypeScript interfaces for configuration and data structures (`IServerConfig`, `IShellExecutorConfig`, `IExecutionResult`, etc.)
+- **`src/types/`** - TypeScript interfaces for configuration and data structures (`IServerConfig`, `IShellExecutorConfig`, `IExecutionResult`, `TransportType`, etc.)
 
 - **`src/tools/toolRegistry.ts`** - Central registry that collects all tool definitions, routes `tools/call` requests to appropriate handlers, and integrates audit logging.
 
 - **`src/tools/handlers/`** - Individual tool implementations:
   - `execTool.ts` - Shell command execution via shellExecutor
-  - `fileTools.ts` - File operations (read, write, delete, listDir) using native fs
+  - `fileTools.ts` - File operations (read, write, delete, listDir) with path traversal protection
   - `systemInfoTool.ts` - Cross-platform system info (CPU, memory, disk, OS)
   - `processTool.ts` - Process listing with optional filtering
 
@@ -65,14 +71,18 @@ The server follows a modular architecture with tool handlers registered in a cen
 
 - **`src/utils/`** - Shared utilities:
   - `logger.ts` - Logging utility controlled by `DEBUG` env var
-  - `validation.ts` - Zod schemas for input validation
-  - `rateLimiter.ts` - Rate limiting implementation (60 requests/minute default)
-  - `auditLogger.ts` - Persistent audit logging to JSON Lines format
+  - `validation.ts` - Zod schemas for input validation and path traversal protection
+  - `rateLimiter.ts` - Sliding-window rate limiting (60 requests/minute default) with auto-cleanup
+  - `auditLogger.ts` - Persistent audit logging to JSON Lines format with sensitive data redaction
 
-**Path aliases:** The project uses `@/` path alias (e.g., `@/utils`) resolved by tsup during build. Imports do not require `.js` extensions.
+**Path aliases:** The project uses `@/` path alias (e.g., `@/utils`) resolved by tsup during build and vitest during testing. Imports do not require `.js` extensions.
 
 ## Environment Variables
 
+- `TRANSPORT` - Transport type: `"stdio"` (default), `"sse"`, or `"streamable-http"`
+- `PORT` - HTTP port for SSE/Streamable HTTP transports (default: 3000)
+- `HOST` - Host/IP to bind for HTTP transports (default: `"127.0.0.1"`)
+- `MCP_ENDPOINT` - Endpoint path for Streamable HTTP transport (default: `"/mcp"`)
 - `SANDBOX_MODE` - When `"true"`, blocks risky commands (rm, curl, wget, etc.)
 - `COMMAND_TIMEOUT` - Command timeout in milliseconds (default: 30000)
 - `DEBUG` - When `"true"`, enables detailed logging
@@ -80,13 +90,23 @@ The server follows a modular architecture with tool handlers registered in a cen
 - `ALLOW_SUDO` - When `"true"`, enables sudo command execution (requires explicit opt-in)
 - `SUDO_PASSWORD` - Password for sudo commands (used with `sudo -S`)
 
+## Transports
+
+- **stdio** (default) - Communicates over stdin/stdout. Best for local integrations like Claude Desktop.
+- **SSE** (deprecated) - HTTP server with `GET /sse` for SSE stream and `POST /messages?sessionId=X` for messages.
+- **Streamable HTTP** (recommended for remote) - HTTP server using the MCP Streamable HTTP spec with `POST/GET/DELETE {endpoint}`.
+
+Both HTTP transports use `createMcpExpressApp()` from the SDK which provides DNS rebinding protection for localhost.
+
 ## Security Features
 
 - **Always blocked**: `rm -rf /`, `mkfs`, `dd if=`, direct device writes
 - **Sandbox mode blocks**: Network tools (curl, wget), process control (kill), package managers, dangerous pipes
 - **Sudo commands**: Blocked by default, require explicit `ALLOW_SUDO=true` opt-in
 - **Rate limiting**: 60 commands per minute by default
-- **Input validation**: All tool inputs validated with Zod schemas
+- **Input validation**: All tool inputs validated with Zod schemas, null-byte rejection
+- **Path traversal protection**: File tools block access to `/etc/shadow`, `/etc/passwd`, `/proc/`, `/sys/`, `/dev/`
+- **Audit logging**: Optional persistent logging of all tool calls to JSON Lines format
 
 ## Sudo/Privileged Commands
 
@@ -105,4 +125,6 @@ When `SUDO_PASSWORD` is set, the executor uses `sudo -S` to pipe the password vi
 
 ## Testing
 
-All tests are in `test/` directory and use tsx to run TypeScript directly. Tests spawn the server as a subprocess and communicate via MCP protocol.
+- **Unit tests** are in `test/unit/` and use vitest. Run with `npm run test:unit`.
+- **Integration tests** are in `test/` and use tsx to run TypeScript directly. They spawn the server as a subprocess and communicate via MCP protocol. Run with `npm test`.
+- The `vitest.config.ts` configures the `@/` path alias for test imports.

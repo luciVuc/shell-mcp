@@ -1130,13 +1130,16 @@ schtasks /create /tn "StockCheck" /tr "python stock_checker.py" /sc daily /st 09
 ## Features
 
 - **Shell Command Execution**: Execute arbitrary shell commands with timeout and security controls
-- **File Operations**: Read, write, delete files and list directories
+- **File Operations**: Read, write, delete files and list directories with path traversal protection
 - **System Information**: Cross-platform system info retrieval (CPU, memory, disk, OS)
 - **Process Management**: List and filter running processes
-- **Security**: Built-in command validation, sandboxing support, and dangerous pattern blocking
+- **Multi-Transport Support**: stdio (default), SSE (deprecated), and Streamable HTTP transports
+- **Security**: Command validation, sandboxing, path traversal protection, rate limiting, and audit logging
+- **Sudo Support**: Opt-in privileged command execution with password handling
 - **Cross-Platform**: Works on macOS, Linux, and Windows
-- **Production-Ready**: Comprehensive error handling, logging, and graceful shutdown
+- **Production-Ready**: Comprehensive error handling, logging, input validation with Zod, and graceful shutdown
 - **Well-Documented**: Extensive documentation including security guidelines and setup guides
+- **Fully Tested**: Unit tests with vitest and integration tests
 
 ## Installation for End Users
 
@@ -1175,17 +1178,20 @@ To use this MCP server with your AI assistant, follow these steps:
 
 ### Optional: Configuration
 
-Create a `.env` file to customize behavior:
+Customize behavior using environment variables:
 
-```bash
-cp .env.example .env
-```
-
-Edit the `.env` file:
-
-- `SANDBOX_MODE`: Set to `true` for safer execution (recommended when testing)
-- `COMMAND_TIMEOUT`: Maximum time (in milliseconds) for commands to run (default: 30000)
-- `DEBUG`: Set to `true` to see detailed logs (helpful for troubleshooting)
+| Variable          | Default     | Description                                                         |
+| ----------------- | ----------- | ------------------------------------------------------------------- |
+| `TRANSPORT`       | `stdio`     | Transport type: `stdio`, `sse`, or `streamable-http`                |
+| `SANDBOX_MODE`    | `false`     | When `true`, blocks risky commands (network, process control, etc.) |
+| `COMMAND_TIMEOUT` | `30000`     | Maximum time (ms) for commands to run                               |
+| `ALLOW_SUDO`      | `false`     | When `true`, allows `sudo` prefixed commands                        |
+| `SUDO_PASSWORD`   | —           | Password for `sudo -S` (never logged)                               |
+| `DEBUG`           | `false`     | Enables detailed logging                                            |
+| `AUDIT_LOG`       | `false`     | Logs all tool calls to `logs/audit.log`                             |
+| `PORT`            | `3000`      | HTTP port for SSE / Streamable HTTP transports                      |
+| `HOST`            | `127.0.0.1` | Host/IP to bind for HTTP transports                                 |
+| `MCP_ENDPOINT`    | `/mcp`      | Endpoint path for Streamable HTTP transport                         |
 
 **Example `.env` file:**
 
@@ -1193,6 +1199,69 @@ Edit the `.env` file:
 SANDBOX_MODE=false
 COMMAND_TIMEOUT=30000
 DEBUG=false
+TRANSPORT=stdio
+```
+
+### Enabling Sudo Support
+
+Sudo commands are **blocked by default** for security. To enable privileged command execution:
+
+#### Option 1: NOPASSWD sudoers (recommended for automation)
+
+Configure specific commands in your sudoers file so no password is required:
+
+```bash
+# Edit sudoers safely
+sudo visudo
+
+# Add a rule for the user running the MCP server
+mcp-user ALL=(ALL) NOPASSWD: /usr/bin/apt-get update, /usr/bin/systemctl restart nginx
+```
+
+Then enable sudo in your configuration:
+
+```json
+{
+  "mcpServers": {
+    "shell": {
+      "command": "node",
+      "args": ["/path/to/shell-mcp/dist/main.js"],
+      "env": {
+        "ALLOW_SUDO": "true"
+      }
+    }
+  }
+}
+```
+
+#### Option 2: Password-based sudo
+
+If NOPASSWD is not an option, provide `SUDO_PASSWORD`. The password is piped via `sudo -S` and **never logged**:
+
+```json
+{
+  "mcpServers": {
+    "shell": {
+      "command": "node",
+      "args": ["/path/to/shell-mcp/dist/main.js"],
+      "env": {
+        "ALLOW_SUDO": "true",
+        "SUDO_PASSWORD": "your-password-here"
+      }
+    }
+  }
+}
+```
+
+> **⚠️ Security Warning:** Environment variables may be visible in process listings. For production, prefer NOPASSWD sudoers rules scoped to specific commands. Enable `AUDIT_LOG=true` to track all sudo usage.
+
+#### What happens without ALLOW_SUDO
+
+When `ALLOW_SUDO` is not set (the default), any command starting with `sudo` is rejected:
+
+```
+❌ "sudo apt-get update" → Error: Sudo commands are not allowed
+✅ "apt-get update"      → Runs as the current user (may fail without privileges)
 ```
 
 ## For Developers
@@ -1208,7 +1277,10 @@ npm install
 # Build the project
 npm run build
 
-# Run tests
+# Run unit tests
+npm run test:unit
+
+# Run integration tests
 npm test
 
 # Start the server (for development)
@@ -1228,12 +1300,25 @@ npm run watch
 
 # Test with MCP Inspector (interactive UI for testing)
 npm run inspector
+
+# Lint code
+npm run lint
+npm run lint:fix
+
+# Format code
+npm run format
 ```
 
 ### Testing
 
 ```bash
-# Run automated integration tests
+# Run unit tests (vitest)
+npm run test:unit
+
+# Run unit tests in watch mode
+npm run test:unit:watch
+
+# Run integration tests
 npm test
 
 # Run client test (alternative test implementation)
@@ -1243,7 +1328,7 @@ npm run test:client
 npm run test:debug
 ```
 
-All test files are TypeScript and located in the `test/` directory.
+Unit tests are in `test/unit/` (vitest) and integration tests in `test/` (tsx).
 
 ## Available Tools
 
@@ -1325,7 +1410,12 @@ This server provides powerful shell access with inherent security risks. Review 
 2. **Command Validation**: Built-in blocking of extremely dangerous command patterns
 3. **Timeout Protection**: All commands have timeout limits (default: 30 seconds)
 4. **Output Size Limits**: Command output capped at 10MB to prevent memory exhaustion
-5. **Graceful Error Handling**: Prevents crashes from malformed commands
+5. **Rate Limiting**: 60 commands per minute by default to prevent abuse
+6. **Path Traversal Protection**: File tools validate paths and block access to sensitive system files (`/etc/shadow`, `/etc/passwd`, `/proc/`, `/sys/`, `/dev/`)
+7. **Input Validation**: All tool inputs validated with Zod schemas, including null-byte rejection
+8. **Audit Logging**: Optional persistent audit logging of all tool calls to JSON Lines format
+9. **Sudo Protection**: Sudo commands blocked by default, require explicit `ALLOW_SUDO=true` opt-in
+10. **Graceful Error Handling**: Prevents crashes from malformed commands
 
 ### Blocked Command Patterns
 
@@ -1400,33 +1490,95 @@ This MCP server is a tool that **grants shell access to AI assistants**. The sec
 
 ```
 src/
-├── server.ts                   # Main MCP server
+├── main.ts                     # Entry point, env var parsing, graceful shutdown
+├── server.ts                   # MCP server with multi-transport support
 ├── executors/
-│   └── shellExecutor.ts        # Shell command execution
+│   ├── index.ts                # Barrel export
+│   └── shellExecutor.ts        # Shell command execution with sandboxing
 ├── tools/
-│   ├── toolRegistry.ts         # Tool registration and routing
+│   ├── index.ts                # Barrel export
+│   ├── toolRegistry.ts         # Tool registration, routing, audit integration
 │   └── handlers/
+│       ├── index.ts            # Barrel export
 │       ├── execTool.ts         # Shell execution tool
-│       ├── fileTools.ts        # File operation tools
+│       ├── fileTools.ts        # File operation tools with path validation
 │       ├── systemInfoTool.ts   # System info tool
 │       └── processTool.ts      # Process management tool
+├── types/
+│   └── index.ts                # TypeScript interfaces and type definitions
 └── utils/
-    └── logger.ts               # Logging utility
+    ├── index.ts                # Barrel export
+    ├── logger.ts               # Logging utility (DEBUG env var)
+    ├── validation.ts           # Zod schemas, path traversal protection
+    ├── rateLimiter.ts          # Sliding-window rate limiter (60 req/min)
+    └── auditLogger.ts          # Persistent audit logging (JSON Lines)
 
 test/
 ├── integration.test.ts         # Main integration tests
 ├── client.test.ts              # Alternative client test
 ├── debug.test.ts               # Debug/diagnostic test
-└── README.md                   # Test documentation
+├── README.md                   # Test documentation
+└── unit/                       # Unit tests (vitest)
+    ├── auditLogger.test.ts
+    ├── execTool.test.ts
+    ├── fileTools.test.ts
+    ├── logger.test.ts
+    ├── processTool.test.ts
+    ├── rateLimiter.test.ts
+    ├── server.test.ts
+    ├── shellExecutor.test.ts
+    ├── systemInfoTool.test.ts
+    ├── toolRegistry.test.ts
+    └── validation.test.ts
+```
+
+## Transports
+
+This server supports three MCP transport types:
+
+### stdio (default)
+
+Communicates over stdin/stdout. Best for local integrations like Claude Desktop.
+
+```bash
+# Default — no extra configuration needed
+node dist/main.js
+```
+
+### SSE (deprecated)
+
+Starts an HTTP server with Server-Sent Events streaming.
+
+- `GET /sse` — establishes the SSE stream
+- `POST /messages?sessionId=X` — receives JSON-RPC messages
+
+```bash
+TRANSPORT=sse PORT=3000 node dist/main.js
+```
+
+> **Note:** The SSE transport is deprecated by the MCP SDK. Prefer Streamable HTTP for new integrations.
+
+### Streamable HTTP (recommended for remote)
+
+Starts an HTTP server using the MCP Streamable HTTP specification.
+
+- `POST /mcp` — handles JSON-RPC requests (with optional SSE streaming)
+- `GET /mcp` — establishes a standalone SSE stream for server-initiated messages
+- `DELETE /mcp` — closes the session
+
+```bash
+TRANSPORT=streamable-http PORT=3000 MCP_ENDPOINT=/mcp node dist/main.js
 ```
 
 ## MCP Protocol
 
 This server implements the Model Context Protocol (MCP) standard:
 
-- Communication via stdio transport
 - Supports `tools/list` for discovering available tools
 - Supports `tools/call` for executing tools
+- Multi-transport: stdio, SSE, and Streamable HTTP
+- DNS rebinding protection for HTTP transports
+- Session management for concurrent clients
 
 ## License
 
@@ -1434,13 +1586,16 @@ MIT
 
 ## Changelog
 
-### v1.0.0
+See [CHANGELOG.md](CHANGELOG.md) for the full version history.
 
-- Initial production release
-- Cross-platform system info
-- Security enhancements
-- Proper error handling
-- Comprehensive documentation
+### Latest: v1.1.0
+
+- Multi-transport support (stdio, SSE, Streamable HTTP)
+- Rate limiting, audit logging, path traversal protection
+- Sudo command support with password handling
+- Input validation with Zod schemas
+- Comprehensive unit test suite (vitest)
+- Rich AI-agent-facing tool descriptions
 
 ## Contributing
 
@@ -1478,16 +1633,19 @@ A comprehensive, user-friendly documentation site with:
 
 ## Project Status
 
-✅ **Production Ready** - v1.0.0
+✅ **Production Ready** - v1.1.0
 
 This project has been thoroughly tested and includes:
 
 - Comprehensive error handling and logging
-- Security features and validation
+- Multi-transport support (stdio, SSE, Streamable HTTP)
+- Security features: sandboxing, rate limiting, path validation, audit logging
+- Input validation with Zod schemas
 - Cross-platform compatibility
 - Extensive documentation
 - Graceful shutdown handling
 - TypeScript strict mode compliance
+- 119+ unit tests with vitest
 
 ## Support
 

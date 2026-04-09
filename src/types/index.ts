@@ -1,3 +1,6 @@
+/** Supported MCP transport types. */
+export type TransportType = "stdio" | "sse" | "streamable-http";
+
 /** Configuration for the rate-limiting window. */
 export interface IRateLimit {
   /** Maximum number of requests allowed within the window. */
@@ -23,11 +26,18 @@ export interface IShellExecutorConfig {
 /**
  * Top-level server configuration.
  *
- * Currently identical to {@link IShellExecutorConfig}; kept as a separate
- * interface so server-only settings can be added later without breaking
- * the executor contract.
+ * Extends {@link IShellExecutorConfig} with transport selection and
+ * HTTP server settings for SSE and Streamable HTTP transports.
  */
 export interface IServerConfig extends IShellExecutorConfig {
+  /** The transport to use. Defaults to `"stdio"`. */
+  transport?: TransportType;
+  /** Port for HTTP-based transports (SSE, Streamable HTTP). Defaults to `3000`. */
+  port?: number;
+  /** Host/IP to bind the HTTP server to. Defaults to `"127.0.0.1"`. */
+  host?: string;
+  /** MCP endpoint path for HTTP-based transports. Defaults to `"/mcp"`. */
+  endpoint?: string;
   /** Placeholder for future server-only settings. */
   [key: string]: unknown;
 }

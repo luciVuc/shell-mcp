@@ -1,14 +1,18 @@
 {
   "compilerOptions": {
     "composite": true,
-    "module": "nodenext",
+    "module": "esnext",
+    "moduleResolution": "bundler",
     "target": "esnext",
     "types": ["node"],
     "strict": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
-    "moduleDetection": "force"
+    "moduleDetection": "force",
+    "paths": {
+      "@/*": ["./src/*"]
+    }
   },
-  "include": ["test/**/*.test.ts"],
+  "include": ["src/**/*", "test/**/*.test.ts"],
   "exclude": ["node_modules", "dist"]
 }

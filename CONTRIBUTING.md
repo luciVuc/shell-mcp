@@ -53,7 +53,10 @@ npm install
 # Build the project
 npm run build
 
-# Run tests
+# Run unit tests
+npm run test:unit
+
+# Run integration tests
 npm test
 
 # Watch mode for development
@@ -96,18 +99,45 @@ async execute(command: string): Promise<ExecutionResult> {
 
 ```
 src/
-├── server.ts              # Main MCP server
+├── main.ts                # Entry point, env var parsing
+├── server.ts              # MCP server with multi-transport support
 ├── executors/             # Command execution logic
+│   ├── index.ts
 │   └── shellExecutor.ts
 ├── tools/                 # MCP tool implementations
+│   ├── index.ts
 │   ├── toolRegistry.ts
 │   └── handlers/
+│       ├── index.ts
 │       ├── execTool.ts
 │       ├── fileTools.ts
 │       ├── systemInfoTool.ts
 │       └── processTool.ts
+├── types/
+│   └── index.ts           # TypeScript interfaces
 └── utils/                 # Shared utilities
-    └── logger.ts
+    ├── index.ts
+    ├── logger.ts           # Logging (DEBUG env var)
+    ├── validation.ts       # Zod schemas, path validation
+    ├── rateLimiter.ts      # Sliding-window rate limiter
+    └── auditLogger.ts      # Persistent audit logging
+
+test/
+├── integration.test.ts     # Integration tests (tsx)
+├── client.test.ts
+├── debug.test.ts
+└── unit/                   # Unit tests (vitest)
+    ├── auditLogger.test.ts
+    ├── execTool.test.ts
+    ├── fileTools.test.ts
+    ├── logger.test.ts
+    ├── processTool.test.ts
+    ├── rateLimiter.test.ts
+    ├── server.test.ts
+    ├── shellExecutor.test.ts
+    ├── systemInfoTool.test.ts
+    ├── toolRegistry.test.ts
+    └── validation.test.ts
 ```
 
 ## Adding New Tools
@@ -169,11 +199,18 @@ this.handlers.set("myTool", (args) => myTool.handle(args));
 ## Testing
 
 - Write tests for new functionality
+- Add unit tests in `test/unit/` using vitest
 - Ensure existing tests pass
 - Test cross-platform compatibility (macOS, Linux, Windows)
 - Consider edge cases and error conditions
 
 ```bash
+# Run unit tests (vitest)
+npm run test:unit
+
+# Run unit tests in watch mode
+npm run test:unit:watch
+
 # Run integration tests
 npm test
 

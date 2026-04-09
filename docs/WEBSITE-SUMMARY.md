@@ -73,7 +73,7 @@
 
 - **Total Files**: 9 files + 2 directories
 - **Total Size**: ~120 KB (excluding external CDN resources)
-- **Sections**: 10 major sections
+- **Sections**: 12 major sections
 - **Use Cases**: 20+ real-world scenarios
 - **Example Conversations**: 8 detailed examples
 - **Tools Documented**: 7 tools
@@ -139,7 +139,8 @@
 5. Tips
 6. Tools
 7. Security
-8. Developers
+8. Transports & Configuration
+9. Developers
 
 ### Main Sections
 
@@ -207,12 +208,17 @@ Each includes:
 
 #### 9. Security Section
 
-- Security features list (5 items)
+- Security features list (10 items)
 - Blocked commands (4 examples)
 - What's NOT protected
 - Production recommendations (4 cards)
 
-#### 10. Developers Section
+#### 10. Transports & Configuration Section
+
+- 3 transport cards (stdio, SSE, Streamable HTTP)
+- Environment variables reference table (10 variables)
+
+#### 11. Developers Section
 
 - Link to GitHub repo
 - Link to issues

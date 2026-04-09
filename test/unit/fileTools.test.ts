@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { FileToolHandler } from "@/tools/handlers/fileTools";
-import { writeFileSync, unlinkSync, mkdirSync, rmdirSync } from "fs";
+import { writeFileSync, unlinkSync, mkdirSync, rmSync } from "fs";
 import { join } from "path";
 import { tmpdir } from "os";
 
@@ -31,7 +31,7 @@ describe("FileToolHandler", () => {
       /* ignore */
     }
     try {
-      rmdirSync(testDir, { recursive: true } as any);
+      rmSync(testDir, { recursive: true, force: true });
     } catch {
       /* ignore */
     }
@@ -41,7 +41,7 @@ describe("FileToolHandler", () => {
     it("should return 4 tool definitions", () => {
       const defs = handler.getDefinitions();
       expect(defs).toHaveLength(4);
-      const names = defs.map((d) => d.name);
+      const names = defs.map((d: { name: string }) => d.name);
       expect(names).toContain("readFile");
       expect(names).toContain("writeFile");
       expect(names).toContain("deleteFile");

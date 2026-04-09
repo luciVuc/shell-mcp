@@ -10,12 +10,22 @@ This MCP server provides powerful shell command execution capabilities. While th
 
 The server includes built-in blocking of dangerous command patterns:
 
-```typescript
-Blocked patterns:
+**Always blocked (regardless of mode):**
+
+```
 - "rm -rf /"     // Recursive deletion of root
 - "mkfs"         // Filesystem formatting
 - "dd if="       // Disk writing operations
 - "> /dev/"      // Direct device access
+```
+
+**Blocked in Sandbox Mode (`SANDBOX_MODE=true`):**
+
+```
+- curl, wget     // Network tools
+- kill, pkill    // Process control
+- apt, yum, brew // Package managers
+- Dangerous pipes and shell constructs
 ```
 
 ### 2. Timeout Protection
@@ -30,13 +40,62 @@ All commands are subject to timeout limits (default: 30 seconds) to prevent:
 
 Enable `SANDBOX_MODE=true` for additional safety:
 
-- Logs warnings for potentially destructive commands
-- Can be extended with additional restrictions
+- Blocks network tools, process control, and package managers
 - Recommended for untrusted environments
 
 ### 4. Output Buffering Limits
 
 Command output is limited to 10MB to prevent memory exhaustion.
+
+### 5. Rate Limiting
+
+Built-in sliding-window rate limiter (60 requests per minute by default) prevents abuse and resource exhaustion.
+
+### 6. Path Traversal Protection
+
+File tools (`readFile`, `writeFile`, `deleteFile`, `listDir`) validate paths and block access to sensitive locations:
+
+- `/etc/shadow`, `/etc/passwd`
+- `/proc/`, `/sys/`, `/dev/`
+- Null bytes in paths are rejected
+
+### 7. Input Validation
+
+All tool inputs are validated with Zod schemas to prevent injection and ensure type safety.
+
+### 8. Audit Logging
+
+Enable `AUDIT_LOG=true` to log all tool calls to `logs/audit.log` in JSON Lines format. Sensitive data (like `SUDO_PASSWORD`) is automatically redacted.
+
+### 9. Sudo Protection
+
+Sudo commands are blocked by default. Enable with `ALLOW_SUDO=true` (requires explicit opt-in). When `SUDO_PASSWORD` is set, the executor uses `sudo -S` to pipe the password via stdin — the password is never logged.
+
+**Example: Enabling sudo with NOPASSWD (recommended for automation):**
+
+```bash
+# 1. Configure sudoers for specific commands only
+sudo visudo
+# Add: mcp-user ALL=(ALL) NOPASSWD: /usr/bin/apt-get update, /usr/bin/systemctl restart nginx
+
+# 2. Start the server with ALLOW_SUDO
+ALLOW_SUDO=true AUDIT_LOG=true node dist/main.js
+```
+
+**Example: Enabling sudo with password:**
+
+```bash
+# Password is piped via sudo -S and never appears in logs
+ALLOW_SUDO=true SUDO_PASSWORD="your-password" AUDIT_LOG=true node dist/main.js
+```
+
+**Security best practices for sudo:**
+
+- Prefer NOPASSWD sudoers rules scoped to specific commands over `SUDO_PASSWORD`
+- Environment variables may be visible in process listings (`ps auxe`)
+- Always enable `AUDIT_LOG=true` when using sudo to maintain an audit trail
+- Run the server as a dedicated non-root user with minimal sudoers permissions
+- In the audit log, sudo passwords are redacted and shown as `[REDACTED]`
 
 ## Recommended Security Practices
 
@@ -71,15 +130,20 @@ docker run --rm -it \
 
 ### 4. Audit Logging
 
-All command executions are logged. Monitor logs for:
+All command executions can be persistently logged. Monitor logs for:
 
 - Unexpected commands
 - Failed executions
 - Pattern of suspicious activity
 
 ```bash
+# Enable audit logging
+AUDIT_LOG=true node dist/main.js
+
+# Audit log location: logs/audit.log (JSON Lines format)
+
 # Enable debug logging
-DEBUG=true node dist/server.js 2>&1 | tee mcp-audit.log
+DEBUG=true node dist/main.js 2>&1 | tee mcp-debug.log
 ```
 
 ### 5. Command Whitelisting
@@ -99,7 +163,7 @@ function validateCommand(cmd: string): void {
 
 ### 6. Rate Limiting
 
-Add rate limiting to prevent abuse:
+The server includes a built-in sliding-window rate limiter (60 requests per minute by default) with auto-cleanup to prevent abuse:
 
 ```typescript
 class RateLimiter {
@@ -167,8 +231,9 @@ class RateLimiter {
 
 - [ ] Run as dedicated non-privileged user
 - [ ] Enable `SANDBOX_MODE=true`
+- [ ] Enable `AUDIT_LOG=true`
+- [ ] Keep `ALLOW_SUDO=false` (default)
 - [ ] Implement command whitelisting if possible
-- [ ] Set up audit logging
 - [ ] Use containers or VMs for isolation
 - [ ] Apply network restrictions
 - [ ] Set appropriate filesystem permissions

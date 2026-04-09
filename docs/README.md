@@ -66,8 +66,9 @@ To use a custom domain:
 6. **Examples**: Detailed conversation examples
 7. **Tips**: Communication and safety best practices
 8. **Tools Reference**: Complete documentation of all 7 tools
-9. **Security**: Sandbox features and production recommendations
-10. **Developers**: Links to source code and contribution guidelines
+9. **Security**: Sandbox features, rate limiting, path protection, audit logging, and production recommendations
+10. **Transports & Configuration**: stdio, SSE, Streamable HTTP transports and environment variable reference
+11. **Developers**: Links to source code and contribution guidelines
 
 ## 🛠️ Local Development
 
