@@ -1,5 +1,5 @@
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
-import { ShellExecutor } from "@/executors/shellExecutor.js";
+import { ShellExecutor } from "@/executors/index.js";
 import os from "os";
 
 export class SystemInfoTool {
@@ -17,7 +17,7 @@ export class SystemInfoTool {
     };
   }
 
-  async handle(args: Record<string, unknown>): Promise<{
+  async handle(_args: Record<string, unknown>): Promise<{
     content: Array<{ type: string; text: string }>;
   }> {
     const platform = os.platform();
@@ -48,14 +48,12 @@ export class SystemInfoTool {
     // Disk Usage (using shell commands with platform detection)
     try {
       const diskCmd =
-        platform === "win32"
-          ? "wmic logicaldisk get size,freespace,caption"
-          : "df -h";
+        platform === "win32" ? "wmic logicaldisk get size,freespace,caption" : "df -h";
       const diskResult = await this.executor.execute(diskCmd);
       if (diskResult.exitCode === 0) {
         output += `Disk Usage:\n${diskResult.stdout}\n\n`;
       }
-    } catch (error) {
+    } catch {
       output += `Disk Usage: Unable to retrieve\n\n`;
     }
 

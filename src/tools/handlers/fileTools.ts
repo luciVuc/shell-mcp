@@ -1,10 +1,9 @@
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
-import { readFile, writeFile, unlink, mkdir } from "fs/promises";
-import { ShellExecutor } from "@/executors/shellExecutor.js";
+import { readFile, writeFile, unlink, readdir, stat } from "fs/promises";
+import { join } from "path";
+import { pathSchema, writeFileSchema, validateArgs } from "@/utils/index.js";
 
 export class FileToolHandler {
-  constructor(private executor: ShellExecutor) {}
-
   getDefinitions(): Tool[] {
     return [
       {
@@ -91,10 +90,7 @@ export class FileToolHandler {
   private async readFile(args: Record<string, unknown>): Promise<{
     content: Array<{ type: string; text: string }>;
   }> {
-    const path = args.path as string;
-    if (!path) {
-      throw new Error("path parameter is required");
-    }
+    const { path } = validateArgs(pathSchema, args);
     try {
       const content = await readFile(path, "utf-8");
       return {
@@ -102,23 +98,14 @@ export class FileToolHandler {
       };
     } catch (error) {
       const err = error as NodeJS.ErrnoException;
-      const message = "Failed to read file: " + err.message;
-      throw new Error(message);
+      throw new Error("Failed to read file: " + err.message, { cause: error });
     }
   }
 
   private async writeFile(args: Record<string, unknown>): Promise<{
     content: Array<{ type: string; text: string }>;
   }> {
-    const path = args.path as string;
-    const content = args.content as string;
-
-    if (!path) {
-      throw new Error("path parameter is required");
-    }
-    if (content === undefined) {
-      throw new Error("content parameter is required");
-    }
+    const { path, content } = validateArgs(writeFileSchema, args);
 
     try {
       await writeFile(path, content, "utf-8");
@@ -128,18 +115,14 @@ export class FileToolHandler {
       };
     } catch (error) {
       const err = error as NodeJS.ErrnoException;
-      const message = "Failed to write file: " + err.message;
-      throw new Error(message);
+      throw new Error("Failed to write file: " + err.message, { cause: error });
     }
   }
 
   private async deleteFile(args: Record<string, unknown>): Promise<{
     content: Array<{ type: string; text: string }>;
   }> {
-    const path = args.path as string;
-    if (!path) {
-      throw new Error("path parameter is required");
-    }
+    const { path } = validateArgs(pathSchema, args);
     try {
       await unlink(path);
       const message = "File deleted: " + path;
@@ -148,28 +131,42 @@ export class FileToolHandler {
       };
     } catch (error) {
       const err = error as NodeJS.ErrnoException;
-      const message = "Failed to delete file: " + err.message;
-      throw new Error(message);
+      throw new Error("Failed to delete file: " + err.message, { cause: error });
     }
   }
 
   private async listDir(args: Record<string, unknown>): Promise<{
     content: Array<{ type: string; text: string }>;
   }> {
-    const path = args.path as string;
-    if (!path) {
-      throw new Error("path parameter is required");
-    }
+    const { path: dirPath } = validateArgs(pathSchema, args);
 
-    const command = 'ls -lah "' + path + '"';
-    const result = await this.executor.execute(command);
-    if (result.exitCode !== 0) {
-      const message = "Failed to list directory: " + result.stderr;
-      throw new Error(message);
+    try {
+      const entries = await readdir(dirPath);
+      const results: string[] = [];
+
+      for (const entry of entries) {
+        try {
+          const fullPath = join(dirPath, entry);
+          const stats = await stat(fullPath);
+          const type = stats.isDirectory() ? "d" : stats.isSymbolicLink() ? "l" : "-";
+          const size = stats.size.toString().padStart(10);
+          const mtime = stats.mtime.toISOString().slice(0, 19).replace("T", " ");
+          results.push(`${type} ${size} ${mtime} ${entry}`);
+        } catch {
+          results.push(`? ${entry} (unable to stat)`);
+        }
+      }
+
+      const header = "Type       Size Modified            Name";
+      const output = [header, "-".repeat(60), ...results].join("\n");
+
+      return {
+        content: [{ type: "text", text: output }],
+      };
+    } catch (error) {
+      const err = error as NodeJS.ErrnoException;
+      throw new Error("Failed to list directory: " + err.message, { cause: error });
     }
-    return {
-      content: [{ type: "text", text: result.stdout }],
-    };
   }
 }
 

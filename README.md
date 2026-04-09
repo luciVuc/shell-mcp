@@ -611,7 +611,7 @@ const client = new Client(
     name: "my-ai-agent",
     version: "1.0.0",
   },
-  { capabilities: {} },
+  { capabilities: {} }
 );
 
 await client.connect(transport);

@@ -1,6 +1,6 @@
 import { exec, spawn } from "child_process";
 import { promisify } from "util";
-import { Logger } from "@/utils/logger.js";
+import { Logger, RateLimiter } from "@/utils/index.js";
 
 const execAsync = promisify(exec);
 
@@ -11,39 +11,129 @@ export interface ExecutionResult {
   timedOut: boolean;
 }
 
+export interface RateLimit {
+  maxRequests: number;
+  windowMs: number;
+}
+
+export interface ShellExecutorConfig {
+  sandboxed: boolean;
+  timeout: number;
+  rateLimit?: RateLimit;
+}
+
+// Patterns that are always blocked (catastrophic system damage)
+const ALWAYS_BLOCKED_PATTERNS = [
+  "rm -rf /",
+  "rm -fr /",
+  "mkfs",
+  "dd if=",
+  "> /dev/sda",
+  "> /dev/hda",
+  "> /dev/nvme",
+];
+
+// Additional patterns blocked in sandbox mode
+const SANDBOX_BLOCKED_PATTERNS = [
+  // Destructive file operations
+  "rm -rf",
+  "rm -fr",
+  "rmdir",
+  "del /s",
+  "del /q",
+  "rd /s",
+  // System modification
+  "chmod",
+  "chown",
+  "chgrp",
+  // Network operations
+  "curl",
+  "wget",
+  "nc ",
+  "netcat",
+  // Process/system control
+  "kill",
+  "pkill",
+  "killall",
+  "shutdown",
+  "reboot",
+  "halt",
+  // Package management
+  "apt ",
+  "apt-get",
+  "yum ",
+  "dnf ",
+  "brew ",
+  "npm install",
+  "pip install",
+  // Dangerous piping
+  "| sh",
+  "| bash",
+  "| zsh",
+  "|sh",
+  "|bash",
+  // Cron/scheduling
+  "crontab",
+  "at ",
+  // User/permission changes
+  "sudo",
+  "su ",
+  "passwd",
+  "useradd",
+  "userdel",
+  // SSH/remote
+  "ssh ",
+  "scp ",
+  "rsync",
+];
+
 export class ShellExecutor {
   private logger: Logger;
   private timeout: number;
   private sandboxed: boolean;
-  private blockedCommands: string[] = ["rm -rf /", "mkfs", "dd if=", "> /dev/"];
+  private rateLimiter: RateLimiter;
 
-  constructor(config: { sandboxed: boolean; timeout: number }) {
+  constructor(config: {
+    sandboxed: boolean;
+    timeout: number;
+    rateLimit?: { maxRequests: number; windowMs: number };
+  }) {
     this.logger = new Logger("ShellExecutor");
     this.timeout = config.timeout;
     this.sandboxed = config.sandboxed;
+    // Default: 60 commands per minute
+    this.rateLimiter = new RateLimiter(
+      config.rateLimit ?? { maxRequests: 60, windowMs: 60 * 1000 }
+    );
   }
 
   private validateCommand(command: string): void {
+    // Check rate limit first
+    this.rateLimiter.checkOrThrow("exec");
+
     if (!command || command.trim().length === 0) {
       throw new Error("Command cannot be empty");
     }
 
-    // Check for dangerous commands
     const lowerCmd = command.toLowerCase();
-    for (const blocked of this.blockedCommands) {
+
+    // Always block catastrophic patterns
+    for (const blocked of ALWAYS_BLOCKED_PATTERNS) {
       if (lowerCmd.includes(blocked.toLowerCase())) {
         throw new Error(`Blocked dangerous command pattern: ${blocked}`);
       }
     }
 
-    // Warn about potentially destructive commands
-    if (
-      this.sandboxed &&
-      (lowerCmd.includes("rm ") || lowerCmd.includes("del "))
-    ) {
-      this.logger.debug(
-        `Warning: Potentially destructive command in sandboxed mode: ${command}`,
-      );
+    // In sandbox mode, block additional risky patterns
+    if (this.sandboxed) {
+      for (const blocked of SANDBOX_BLOCKED_PATTERNS) {
+        if (lowerCmd.includes(blocked.toLowerCase())) {
+          throw new Error(
+            `Command blocked in sandbox mode: pattern "${blocked}" is not allowed. ` +
+              `Disable SANDBOX_MODE to allow this command (use with caution).`
+          );
+        }
+      }
     }
   }
 
@@ -86,7 +176,7 @@ export class ShellExecutor {
 
   async executeWithStreaming(
     command: string,
-    onData: (chunk: string) => void,
+    onData: (chunk: string) => void
   ): Promise<ExecutionResult> {
     this.validateCommand(command);
 

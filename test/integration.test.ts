@@ -99,9 +99,7 @@ async function runIntegrationTests(): Promise<void> {
         console.log("═══════════════════════════════════════");
         console.log();
         console.log("The Shell MCP Server is working correctly.");
-        console.log(
-          "You can now use it with MCP-compatible clients like Claude Desktop.",
-        );
+        console.log("You can now use it with MCP-compatible clients like Claude Desktop.");
         console.log();
 
         server.kill();

@@ -1,5 +1,6 @@
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
-import { ShellExecutor } from "@/executors/shellExecutor.js";
+import { ShellExecutor } from "@/executors/index.js";
+import { execArgsSchema, validateArgs } from "@/utils/index.js";
 
 export class ExecTool {
   constructor(private executor: ShellExecutor) {}
@@ -7,8 +8,7 @@ export class ExecTool {
   definition(): Tool {
     return {
       name: "exec",
-      description:
-        "Execute an arbitrary shell command and return stdout/stderr",
+      description: "Execute an arbitrary shell command and return stdout/stderr",
       inputSchema: {
         type: "object",
         properties: {
@@ -26,10 +26,7 @@ export class ExecTool {
   async handle(args: Record<string, unknown>): Promise<{
     content: Array<{ type: string; text: string }>;
   }> {
-    const command = args.command as string;
-    if (!command) {
-      throw new Error("command parameter is required");
-    }
+    const { command } = validateArgs(execArgsSchema, args);
 
     const result = await this.executor.execute(command);
 

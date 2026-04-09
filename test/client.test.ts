@@ -8,6 +8,7 @@
  */
 
 import { spawn } from "child_process";
+import process from "process";
 import { createInterface } from "readline";
 
 async function testClient() {
@@ -25,7 +26,7 @@ async function testClient() {
     terminal: false,
   });
 
-  rl.on("line", (line) => {
+  rl.on("line", (line: any) => {
     try {
       const response = JSON.parse(line);
       responses.push(response);
@@ -94,19 +95,19 @@ async function testClient() {
     }
   });
 
-  server.stderr.on("data", (data) => {
+  server.stderr.on("data", (data: any) => {
     // Suppress server logs during test
     if (process.env.DEBUG) {
       console.error("Server:", data.toString());
     }
   });
 
-  server.on("error", (error) => {
+  server.on("error", (error: any) => {
     console.error("❌ Server error:", error);
     process.exit(1);
   });
 
-  server.on("exit", (code) => {
+  server.on("exit", (code: any) => {
     if (code !== 0 && responseCount < 3) {
       console.error("❌ Server exited unexpectedly with code:", code);
       process.exit(1);

@@ -1,9 +1,7 @@
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
-import { ShellExecutor } from "@/executors/shellExecutor.js";
-import { ExecTool } from "@/tools/handlers/execTool.js";
-import { FileToolHandler } from "@/tools/handlers/fileTools.js";
-import { SystemInfoTool } from "@/tools/handlers/systemInfoTool.js";
-import { ProcessTool } from "@/tools/handlers/processTool.js";
+import { ShellExecutor } from "@/executors/index.js";
+import { ExecTool, FileToolHandler, SystemInfoTool, ProcessTool } from "@/tools/handlers/index.js";
+import { auditLogger } from "@/utils/index.js";
 
 export class ToolRegistry {
   private tools: Map<string, Tool> = new Map();
@@ -25,7 +23,7 @@ export class ToolRegistry {
     this.handlers.set("exec", (args) => execTool.handle(args));
 
     // File tools
-    const fileTools = new FileToolHandler(executor);
+    const fileTools = new FileToolHandler();
     fileTools.getDefinitions().forEach((def) => {
       this.tools.set(def.name, def);
     });
@@ -50,13 +48,31 @@ export class ToolRegistry {
 
   async callTool(
     name: string,
-    args: Record<string, unknown>,
+    args: Record<string, unknown>
   ): Promise<{ content: Array<{ type: string; text: string }> }> {
     const handler = this.handlers.get(name);
     if (!handler) {
       throw new Error(`Tool not found: ${name}`);
     }
-    return await handler(args);
+
+    const startTime = Date.now();
+    try {
+      const result = await handler(args);
+
+      // Log successful tool call
+      await auditLogger.logToolCall(name, args, startTime, { success: true });
+
+      return result;
+    } catch (error) {
+      // Log failed tool call
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      await auditLogger.logToolCall(name, args, startTime, {
+        success: false,
+        error: errorMessage,
+      });
+
+      throw error;
+    }
   }
 }
 

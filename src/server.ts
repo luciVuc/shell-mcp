@@ -2,13 +2,22 @@
 
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import {
-  ListToolsRequestSchema,
-  CallToolRequestSchema,
-} from "@modelcontextprotocol/sdk/types.js";
+import { ListToolsRequestSchema, CallToolRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { ShellExecutor } from "./executors/shellExecutor.js";
 import { ToolRegistry } from "./tools/toolRegistry.js";
 import { Logger } from "./utils/logger.js";
+import { readFileSync } from "fs";
+import { fileURLToPath } from "url";
+import { dirname, join } from "path";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+
+// Read version from package.json
+const packageJson = JSON.parse(readFileSync(join(__dirname, "..", "package.json"), "utf-8")) as {
+  version: string;
+};
+const VERSION = packageJson.version;
 
 const logger = new Logger("ShellMCP");
 
@@ -23,13 +32,13 @@ class ShellMCPServer {
     this.server = new Server(
       {
         name: "shell-mcp",
-        version: "1.0.0",
+        version: VERSION,
       },
       {
         capabilities: {
           tools: {},
         },
-      },
+      }
     );
 
     this.shellExecutor = new ShellExecutor({
@@ -55,7 +64,7 @@ class ShellMCPServer {
       try {
         return await this.toolRegistry.callTool(
           request.params.name,
-          request.params.arguments ?? {},
+          request.params.arguments ?? {}
         );
       } catch (error) {
         logger.error(`Error calling tool ${request.params.name}:`, error);
@@ -91,9 +100,7 @@ if (isNaN(config.timeout) || config.timeout <= 0) {
 }
 
 if (config.timeout > 300000) {
-  logger.warn(
-    "COMMAND_TIMEOUT is very high (>5 minutes). This could cause issues.",
-  );
+  logger.warn("COMMAND_TIMEOUT is very high (>5 minutes). This could cause issues.");
 }
 
 logger.info("Starting Shell MCP with configuration:");

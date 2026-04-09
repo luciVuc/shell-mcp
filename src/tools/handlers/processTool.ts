@@ -1,5 +1,6 @@
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
-import { ShellExecutor } from "@/executors/shellExecutor.js";
+import { ShellExecutor } from "@/executors/index.js";
+import { listProcessesSchema, validateArgs } from "@/utils/index.js";
 
 export class ProcessTool {
   constructor(private executor: ShellExecutor) {}
@@ -7,14 +8,14 @@ export class ProcessTool {
   definition(): Tool {
     return {
       name: "listProcesses",
-      description:
-        "List running processes, optionally filtered by name or pattern",
+      description: "List running processes, optionally filtered by name or pattern",
       inputSchema: {
         type: "object",
         properties: {
           filter: {
             type: "string",
-            description: "Optional filter pattern (grep)",
+            description:
+              "Optional filter pattern (alphanumeric, spaces, dots, dashes, underscores only)",
           },
         },
         additionalProperties: false,
@@ -25,11 +26,11 @@ export class ProcessTool {
   async handle(args: Record<string, unknown>): Promise<{
     content: Array<{ type: string; text: string }>;
   }> {
-    const filter = args.filter as string | undefined;
+    const { filter } = validateArgs(listProcessesSchema, args);
     const cmd = filter ? `ps aux | grep "${filter}" | grep -v grep` : "ps aux";
-
     const result = await this.executor.execute(cmd);
 
+    // grep returns exit code 1 when no matches found - this is not an error
     if (result.exitCode !== 0 && !filter) {
       throw new Error(`Failed to list processes: ${result.stderr}`);
     }

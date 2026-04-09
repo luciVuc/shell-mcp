@@ -42,9 +42,7 @@ export class Logger {
   private log(level: string, message: string, data?: unknown): void {
     const timestamp = new Date().toISOString();
     const dataStr = data ? ` ${JSON.stringify(data, null, 2)}` : "";
-    console.error(
-      `[${timestamp}] [${this.context}] ${level}: ${message}${dataStr}`,
-    );
+    console.error(`[${timestamp}] [${this.context}] ${level}: ${message}${dataStr}`);
   }
 }
 
