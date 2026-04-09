@@ -14,7 +14,7 @@ import { createInterface } from "readline";
 async function testClient() {
   console.log("🧪 Testing Shell MCP Server (via SDK-free client)\n");
 
-  const server = spawn("node", ["dist/server.js"], {
+  const server = spawn("node", ["dist/main.js"], {
     stdio: ["pipe", "pipe", "pipe"],
   });
 

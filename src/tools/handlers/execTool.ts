@@ -1,6 +1,6 @@
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
-import { ShellExecutor } from "@/executors/index.js";
-import { execArgsSchema, validateArgs } from "@/utils/index.js";
+import { ShellExecutor } from "@/executors/shellExecutor.js";
+import { execArgsSchema, validateArgs } from "@/utils/validation.js";
 
 export class ExecTool {
   constructor(private executor: ShellExecutor) {}

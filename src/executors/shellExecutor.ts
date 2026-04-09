@@ -1,26 +1,9 @@
 import { exec, spawn } from "child_process";
 import { promisify } from "util";
 import { Logger, RateLimiter } from "@/utils/index.js";
+import { IShellExecutorConfig, IExecutionResult } from "@/types/index.js";
 
 const execAsync = promisify(exec);
-
-export interface ExecutionResult {
-  stdout: string;
-  stderr: string;
-  exitCode: number;
-  timedOut: boolean;
-}
-
-export interface RateLimit {
-  maxRequests: number;
-  windowMs: number;
-}
-
-export interface ShellExecutorConfig {
-  sandboxed: boolean;
-  timeout: number;
-  rateLimit?: RateLimit;
-}
 
 // Patterns that are always blocked (catastrophic system damage)
 const ALWAYS_BLOCKED_PATTERNS = [
@@ -75,8 +58,7 @@ const SANDBOX_BLOCKED_PATTERNS = [
   // Cron/scheduling
   "crontab",
   "at ",
-  // User/permission changes
-  "sudo",
+  // User/permission changes (sudo handled separately)
   "su ",
   "passwd",
   "useradd",
@@ -87,24 +69,41 @@ const SANDBOX_BLOCKED_PATTERNS = [
   "rsync",
 ];
 
+// Sudo-related patterns - blocked unless ALLOW_SUDO=true
+const SUDO_PATTERNS = ["sudo"];
+
 export class ShellExecutor {
   private logger: Logger;
   private timeout: number;
   private sandboxed: boolean;
   private rateLimiter: RateLimiter;
+  private allowSudo: boolean;
+  private sudoPassword: string | undefined;
 
-  constructor(config: {
-    sandboxed: boolean;
-    timeout: number;
-    rateLimit?: { maxRequests: number; windowMs: number };
-  }) {
+  constructor(config: IShellExecutorConfig) {
     this.logger = new Logger("ShellExecutor");
     this.timeout = config.timeout;
     this.sandboxed = config.sandboxed;
+    this.allowSudo = config.allowSudo ?? false;
+    this.sudoPassword = config.sudoPassword;
+
     // Default: 60 commands per minute
     this.rateLimiter = new RateLimiter(
       config.rateLimit ?? { maxRequests: 60, windowMs: 60 * 1000 }
     );
+
+    // Log warning if sudo is enabled
+    if (this.allowSudo) {
+      this.logger.warn(
+        "ALLOW_SUDO is enabled. Sudo commands will be permitted. " +
+          "Ensure this is intentional and the environment is secure."
+      );
+    }
+  }
+
+  private isSudoCommand(command: string): boolean {
+    const trimmed = command.trim().toLowerCase();
+    return trimmed.startsWith("sudo ");
   }
 
   private validateCommand(command: string): void {
@@ -124,6 +123,17 @@ export class ShellExecutor {
       }
     }
 
+    // Check sudo separately - only block if ALLOW_SUDO is not enabled
+    if (!this.allowSudo) {
+      for (const pattern of SUDO_PATTERNS) {
+        if (lowerCmd.includes(pattern)) {
+          throw new Error(
+            `Sudo commands are disabled. Set ALLOW_SUDO=true to enable privileged command execution.`
+          );
+        }
+      }
+    }
+
     // In sandbox mode, block additional risky patterns
     if (this.sandboxed) {
       for (const blocked of SANDBOX_BLOCKED_PATTERNS) {
@@ -137,8 +147,87 @@ export class ShellExecutor {
     }
   }
 
-  async execute(command: string): Promise<ExecutionResult> {
+  /**
+   * Execute a sudo command with password via stdin
+   */
+  private async executeSudo(command: string): Promise<IExecutionResult> {
+    // Extract the command after "sudo"
+    const sudoMatch = command.match(/^sudo\s+(.+)$/i);
+    if (!sudoMatch || !sudoMatch[1]) {
+      throw new Error("Invalid sudo command format");
+    }
+
+    const actualCommand = sudoMatch[1];
+
+    // Build sudo command with -S flag to read password from stdin
+    const sudoArgs: string[] = this.sudoPassword
+      ? ["-S", "sh", "-c", actualCommand]
+      : ["sh", "-c", actualCommand];
+
+    return new Promise<IExecutionResult>((resolve) => {
+      const startTime = Date.now();
+      const child = spawn("sudo", sudoArgs, {
+        stdio: ["pipe", "pipe", "pipe"],
+      });
+
+      let stdout = "";
+      let stderr = "";
+
+      const timeoutHandle = setTimeout(() => {
+        child.kill("SIGTERM");
+      }, this.timeout);
+
+      // Write password to stdin if provided
+      if (this.sudoPassword && child.stdin) {
+        child.stdin.write(this.sudoPassword + "\n");
+        child.stdin.end();
+      }
+
+      child.stdout.on("data", (data: Buffer) => {
+        stdout += data.toString();
+      });
+
+      child.stderr.on("data", (data: Buffer) => {
+        const str = data.toString();
+        // Filter out password prompt from stderr
+        if (!str.includes("[sudo] password") && !str.includes("Password:")) {
+          stderr += str;
+        }
+      });
+
+      child.on("close", (exitCode: number | null) => {
+        clearTimeout(timeoutHandle);
+        const elapsed = Date.now() - startTime;
+
+        resolve({
+          stdout,
+          stderr,
+          exitCode: exitCode ?? 1,
+          timedOut: elapsed >= this.timeout,
+        });
+      });
+
+      child.on("error", (err: Error) => {
+        clearTimeout(timeoutHandle);
+        resolve({
+          stdout,
+          stderr: err.message,
+          exitCode: 1,
+          timedOut: false,
+        });
+      });
+    });
+  }
+
+  async execute(command: string): Promise<IExecutionResult> {
     this.validateCommand(command);
+
+    // Route sudo commands through executeSudo for password handling
+    if (this.isSudoCommand(command) && this.allowSudo) {
+      this.logger.info(`Executing sudo command: ${command.substring(0, 100)}...`);
+      return this.executeSudo(command);
+    }
+
     this.logger.info(`Executing: ${command.substring(0, 100)}...`);
 
     try {
@@ -154,11 +243,15 @@ export class ShellExecutor {
         timedOut: false,
       };
     } catch (error: unknown) {
-      const err = error as NodeJS.ErrnoException & { killed?: boolean };
+      const err = error as NodeJS.ErrnoException & {
+        killed?: boolean;
+        stdout?: string | Buffer;
+        stderr?: string | Buffer;
+      };
 
       if (err.killed || err.code === "ETIMEDOUT") {
         return {
-          stdout: (err as any).stdout?.toString() || "",
+          stdout: err.stdout?.toString() || "",
           stderr: `Command timed out after ${this.timeout}ms`,
           exitCode: 124,
           timedOut: true,
@@ -166,9 +259,9 @@ export class ShellExecutor {
       }
 
       return {
-        stdout: (err as any).stdout?.toString() || "",
-        stderr: (err as any).stderr?.toString() || err.message,
-        exitCode: (err as any).code ?? 1,
+        stdout: err.stdout?.toString() || "",
+        stderr: err.stderr?.toString() || err.message,
+        exitCode: typeof err.code === "number" ? err.code : 1,
         timedOut: false,
       };
     }
@@ -177,7 +270,7 @@ export class ShellExecutor {
   async executeWithStreaming(
     command: string,
     onData: (chunk: string) => void
-  ): Promise<ExecutionResult> {
+  ): Promise<IExecutionResult> {
     this.validateCommand(command);
 
     return new Promise((resolve) => {
@@ -228,7 +321,10 @@ export class ShellExecutor {
   }
 
   getExecutionMode(): string {
-    return this.sandboxed ? "sandboxed" : "unrestricted";
+    const modes = [];
+    if (this.sandboxed) modes.push("sandboxed");
+    if (this.allowSudo) modes.push("sudo-enabled");
+    return modes.length > 0 ? modes.join(", ") : "unrestricted";
   }
 }
 

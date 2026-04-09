@@ -1,16 +1,7 @@
 import { appendFile, mkdir } from "fs/promises";
 import { join, dirname } from "path";
 import { existsSync } from "fs";
-
-export interface AuditEntry {
-  timestamp: string;
-  tool: string;
-  args: Record<string, unknown>;
-  result: "success" | "error";
-  duration?: number;
-  error?: string | undefined;
-  exitCode?: number | undefined;
-}
+import { IAuditEntry } from "@/types/index.js";
 
 export class AuditLogger {
   private logPath: string;
@@ -21,7 +12,7 @@ export class AuditLogger {
     this.enabled = config?.enabled ?? process.env.AUDIT_LOG === "true";
   }
 
-  async log(entry: AuditEntry): Promise<void> {
+  async log(entry: IAuditEntry): Promise<void> {
     if (!this.enabled) {
       return;
     }
@@ -54,7 +45,7 @@ export class AuditLogger {
     startTime: number,
     result: { success: boolean; error?: string; exitCode?: number }
   ): Promise<void> {
-    const entry: AuditEntry = {
+    const entry: IAuditEntry = {
       timestamp: new Date().toISOString(),
       tool,
       args: this.sanitizeArgs(args),

@@ -1,5 +1,5 @@
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
-import { ShellExecutor } from "@/executors/index.js";
+import { ShellExecutor } from "@/executors/shellExecutor.js";
 import os from "os";
 
 export class SystemInfoTool {

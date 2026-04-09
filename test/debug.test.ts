@@ -16,7 +16,7 @@ interface JsonRpcRequest {
 function runDebugTest(): void {
   console.log("🔍 Debug Test - Raw Server Output\n");
 
-  const server: ChildProcess = spawn("node", ["dist/server.js"], {
+  const server: ChildProcess = spawn("node", ["dist/main.js"], {
     stdio: ["pipe", "pipe", "pipe"],
   });
 

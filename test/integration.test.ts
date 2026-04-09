@@ -30,7 +30,7 @@ interface JsonRpcResponse {
 async function runIntegrationTests(): Promise<void> {
   console.log("🧪 Testing Shell MCP Server\n");
 
-  const server: ChildProcess = spawn("node", ["dist/server.js"], {
+  const server: ChildProcess = spawn("node", ["dist/main.js"], {
     stdio: ["pipe", "pipe", "pipe"],
   });
 

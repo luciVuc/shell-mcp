@@ -1,21 +1,12 @@
 import { Logger } from "./logger.js";
-
-export interface RateLimiterConfig {
-  maxRequests: number; // Maximum requests per window
-  windowMs: number; // Time window in milliseconds
-}
-
-interface RequestRecord {
-  count: number;
-  windowStart: number;
-}
+import { IRateLimiterConfig, IRequestRecord } from "@/types/index.js";
 
 export class RateLimiter {
   private logger: Logger;
-  private config: RateLimiterConfig;
-  private requests: Map<string, RequestRecord> = new Map();
+  private config: IRateLimiterConfig;
+  private requests: Map<string, IRequestRecord> = new Map();
 
-  constructor(config: RateLimiterConfig) {
+  constructor(config: IRateLimiterConfig) {
     this.logger = new Logger("RateLimiter");
     this.config = config;
   }

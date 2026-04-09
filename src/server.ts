@@ -3,12 +3,13 @@
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { ListToolsRequestSchema, CallToolRequestSchema } from "@modelcontextprotocol/sdk/types.js";
-import { ShellExecutor } from "./executors/shellExecutor.js";
-import { ToolRegistry } from "./tools/toolRegistry.js";
-import { Logger } from "./utils/logger.js";
 import { readFileSync } from "fs";
 import { fileURLToPath } from "url";
 import { dirname, join } from "path";
+import { ShellExecutor } from "@/executors/index.js";
+import { ToolRegistry } from "@/tools/index.js";
+import { Logger } from "@/utils/index.js";
+import { IServerConfig, IShellExecutorConfig } from "@/types/index.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -21,13 +22,13 @@ const VERSION = packageJson.version;
 
 const logger = new Logger("ShellMCP");
 
-class ShellMCPServer {
+export class ShellMCPServer {
   private server: Server;
   private shellExecutor: ShellExecutor;
   private toolRegistry: ToolRegistry;
-  private config: { sandboxed: boolean; timeout: number };
+  private config: IServerConfig;
 
-  constructor(config: { sandboxed: boolean; timeout: number }) {
+  constructor(config: IServerConfig) {
     this.config = config;
     this.server = new Server(
       {
@@ -42,9 +43,9 @@ class ShellMCPServer {
     );
 
     this.shellExecutor = new ShellExecutor({
-      sandboxed: config.sandboxed,
-      timeout: config.timeout,
-    });
+      ...config,
+      allowSudo: !!config?.allowSudo,
+    } as IShellExecutorConfig);
 
     this.toolRegistry = new ToolRegistry(this.shellExecutor);
 
@@ -87,52 +88,4 @@ class ShellMCPServer {
   }
 }
 
-// Main execution
-const config = {
-  sandboxed: process.env.SANDBOX_MODE === "true",
-  timeout: parseInt(process.env.COMMAND_TIMEOUT || "30000", 10),
-};
-
-// Validate configuration
-if (isNaN(config.timeout) || config.timeout <= 0) {
-  logger.error("Invalid COMMAND_TIMEOUT value. Must be a positive number.");
-  process.exit(1);
-}
-
-if (config.timeout > 300000) {
-  logger.warn("COMMAND_TIMEOUT is very high (>5 minutes). This could cause issues.");
-}
-
-logger.info("Starting Shell MCP with configuration:");
-logger.info(`  Sandbox Mode: ${config.sandboxed}`);
-logger.info(`  Timeout: ${config.timeout}ms`);
-logger.info(`  Debug: ${process.env.DEBUG === "true"}`);
-
-const server = new ShellMCPServer(config);
-
-// Graceful shutdown handling
-process.on("SIGINT", () => {
-  logger.info("Received SIGINT, shutting down gracefully...");
-  process.exit(0);
-});
-
-process.on("SIGTERM", () => {
-  logger.info("Received SIGTERM, shutting down gracefully...");
-  process.exit(0);
-});
-
-// Handle uncaught errors
-process.on("uncaughtException", (error) => {
-  logger.error("Uncaught exception:", error);
-  process.exit(1);
-});
-
-process.on("unhandledRejection", (reason, promise) => {
-  logger.error("Unhandled rejection:", { promise, reason });
-  process.exit(1);
-});
-
-server.run().catch((err) => {
-  logger.error("Fatal error:", err);
-  process.exit(1);
-});
+export default ShellMCPServer;

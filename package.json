@@ -2,25 +2,25 @@
   "name": "@lucid-spark/shell-mcp",
   "version": "1.0.2",
   "description": "MCP (Model Context Protocol) server for shell command execution and system operations",
-  "main": "dist/server.js",
+  "main": "dist/main.js",
   "type": "module",
   "bin": {
-    "shell-mcp": "dist/server.js"
+    "shell-mcp": "dist/main.js"
   },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/luciVuc/shell-mcp.git"
   },
   "scripts": {
-    "build": "tsc",
+    "build": "tsc && tsc-alias",
     "start": "node .",
-    "dev": "tsx src/server.ts",
+    "dev": "tsx src/main.ts",
     "test": "tsx test/integration.test.ts",
     "test:client": "tsx test/client.test.ts",
     "test:debug": "tsx test/debug.test.ts",
     "lint": "eslint src/",
     "lint:fix": "eslint src/ --fix",
-    "inspector": "npx @modelcontextprotocol/inspector node dist/server.js",
+    "inspector": "npx @modelcontextprotocol/inspector node dist/main.js",
     "format:staged": "pretty-quick --staged --no-restage --verbose",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\" \"*.{js,json,md,yml,yaml}\"",
     "clean": "rm -rf dist",
@@ -52,6 +52,7 @@
     "prettier": "^3.8.1",
     "pretty-quick": "^4.2.2",
     "ts-node": "^10.9.2",
+    "tsc-alias": "^1.8.16",
     "tsx": "^4.21.0",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.57.2"
