@@ -20,7 +20,7 @@
     "test:debug": "tsx test/debug.test.ts",
     "lint": "eslint src/",
     "lint:fix": "eslint src/ --fix",
-    "inspector": "npx @modelcontextprotocol/inspector npm run dev",
+    "inspector": "npx @modelcontextprotocol/inspector node dist/server.js",
     "format:staged": "pretty-quick --staged --no-restage --verbose",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\" \"*.{js,json,md,yml,yaml}\"",
     "clean": "rm -rf dist",
