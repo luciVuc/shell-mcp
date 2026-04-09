@@ -1,7 +1,7 @@
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
-import { ShellExecutor } from "@/executors/index.js";
-import { ExecTool, FileToolHandler, SystemInfoTool, ProcessTool } from "@/tools/handlers/index.js";
-import { auditLogger } from "@/utils/index.js";
+import { ShellExecutor } from "@/executors";
+import { ExecTool, FileToolHandler, SystemInfoTool, ProcessTool } from "@/tools/handlers";
+import { auditLogger } from "@/utils";
 
 export class ToolRegistry {
   private tools: Map<string, Tool> = new Map();

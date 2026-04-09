@@ -1,7 +1,7 @@
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import { readFile, writeFile, unlink, readdir, stat } from "fs/promises";
 import { join } from "path";
-import { pathSchema, writeFileSchema, validateArgs } from "@/utils/validation.js";
+import { pathSchema, writeFileSchema, validateArgs } from "@/utils/validation";
 
 export class FileToolHandler {
   getDefinitions(): Tool[] {

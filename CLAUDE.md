@@ -69,7 +69,7 @@ The server follows a modular architecture with tool handlers registered in a cen
   - `rateLimiter.ts` - Rate limiting implementation (60 requests/minute default)
   - `auditLogger.ts` - Persistent audit logging to JSON Lines format
 
-**Path aliases:** The project uses `@/` path alias (e.g., `@/utils/index.js`) which is resolved by `tsc-alias` during build.
+**Path aliases:** The project uses `@/` path alias (e.g., `@/utils`) resolved by tsup during build. Imports do not require `.js` extensions.
 
 ## Environment Variables
 

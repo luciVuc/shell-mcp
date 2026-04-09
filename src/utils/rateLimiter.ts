@@ -1,5 +1,5 @@
-import { Logger } from "./logger.js";
-import { IRateLimiterConfig, IRequestRecord } from "@/types/index.js";
+import { Logger } from "./logger";
+import { IRateLimiterConfig, IRequestRecord } from "@/types";
 
 export class RateLimiter {
   private logger: Logger;

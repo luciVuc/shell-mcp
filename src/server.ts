@@ -6,10 +6,10 @@ import { ListToolsRequestSchema, CallToolRequestSchema } from "@modelcontextprot
 import { readFileSync } from "fs";
 import { fileURLToPath } from "url";
 import { dirname, join } from "path";
-import { ShellExecutor } from "@/executors/index.js";
-import { ToolRegistry } from "@/tools/index.js";
-import { Logger } from "@/utils/index.js";
-import { IServerConfig, IShellExecutorConfig } from "@/types/index.js";
+import { ShellExecutor } from "@/executors";
+import { ToolRegistry } from "@/tools";
+import { Logger } from "@/utils";
+import { IServerConfig, IShellExecutorConfig } from "@/types";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);

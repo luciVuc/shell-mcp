@@ -1,7 +1,7 @@
 import { exec, spawn } from "child_process";
 import { promisify } from "util";
-import { Logger, RateLimiter } from "@/utils/index.js";
-import { IShellExecutorConfig, IExecutionResult } from "@/types/index.js";
+import { Logger, RateLimiter } from "@/utils";
+import { IShellExecutorConfig, IExecutionResult } from "@/types";
 
 const execAsync = promisify(exec);
 

@@ -1,7 +1,7 @@
 import { appendFile, mkdir } from "fs/promises";
 import { join, dirname } from "path";
 import { existsSync } from "fs";
-import { IAuditEntry } from "@/types/index.js";
+import { IAuditEntry } from "@/types";
 
 export class AuditLogger {
   private logPath: string;

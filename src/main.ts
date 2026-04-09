@@ -1,6 +1,6 @@
-import { Logger } from "@/utils/index.js";
-import { ShellMCPServer } from "@/server.js";
-import { IServerConfig } from "@/types/index.js";
+import { Logger } from "@/utils";
+import { ShellMCPServer } from "@/server";
+import { IServerConfig } from "@/types";
 
 // Main execution
 const config = {
