@@ -215,6 +215,10 @@ export class ShellExecutor {
 
       // Write password to stdin if provided
       if (this.sudoPassword && child.stdin) {
+        child.stdin.on("error", (err) => {
+          // Password write failure - likely process already exited
+          this.logger.debug(`Failed to write to sudo stdin: ${err.message}`);
+        });
         child.stdin.write(this.sudoPassword + "\n");
         child.stdin.end();
       }
@@ -288,6 +292,17 @@ export class ShellExecutor {
         timedOut: false,
       };
     } catch (error: unknown) {
+      // Handle non-Error throws gracefully
+      if (!(error instanceof Error)) {
+        return {
+          stdout: "",
+          stderr: String(error),
+          exitCode: 1,
+          timedOut: false,
+        };
+      }
+
+      // Node's exec() throws an extended Error with extra properties
       const err = error as NodeJS.ErrnoException & {
         killed?: boolean;
         stdout?: string | Buffer;

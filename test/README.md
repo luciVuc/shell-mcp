@@ -70,7 +70,7 @@ Example:
 import { spawn } from "child_process";
 
 function runMyTest(): void {
-  const server = spawn("node", ["dist/server.js"], {
+  const server = spawn("node", ["dist/main.js"], {
     stdio: ["pipe", "pipe", "pipe"],
   });
 

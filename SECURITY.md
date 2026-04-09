@@ -103,10 +103,10 @@ ALLOW_SUDO=true SUDO_PASSWORD="your-password" AUDIT_LOG=true node dist/main.js
 
 ```bash
 # Run in an isolated network namespace (Linux)
-unshare --net node dist/server.js
+unshare --net node dist/main.js
 
 # Or use Docker/containers
-docker run --network=none -v $(pwd):/app node:20 node /app/dist/server.js
+docker run --network=none -v $(pwd):/app node:20 node /app/dist/main.js
 ```
 
 ### 2. User Restrictions
@@ -114,7 +114,7 @@ docker run --network=none -v $(pwd):/app node:20 node /app/dist/server.js
 ```bash
 # Create a dedicated user with limited permissions
 sudo useradd -m -s /bin/bash mcp-shell
-sudo -u mcp-shell node dist/server.js
+sudo -u mcp-shell node dist/main.js
 ```
 
 ### 3. Filesystem Restrictions
@@ -125,7 +125,7 @@ sudo -u mcp-shell node dist/server.js
 docker run --rm -it \
   -v /limited/path:/workspace:ro \
   -w /workspace \
-  node:20 node /app/dist/server.js
+  node:20 node /app/dist/main.js
 ```
 
 ### 4. Audit Logging

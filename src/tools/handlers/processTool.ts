@@ -51,10 +51,15 @@ export class ProcessTool {
     content: Array<{ type: string; text: string }>;
   }> {
     const { filter } = validateArgs(listProcessesSchema, args);
+
+    // SAFETY: filter is validated by listProcessesSchema to contain only
+    // alphanumeric characters, spaces, dots, dashes, and underscores (max 100 chars).
+    // This makes shell injection impossible for this interpolation.
     const cmd = filter ? `ps aux | grep "${filter}" | grep -v grep` : "ps aux";
     const result = await this.executor.execute(cmd);
 
-    // grep returns exit code 1 when no matches found - this is not an error
+    // When filtering, grep returns exit code 1 for no matches - that's expected, not an error.
+    // When NOT filtering (just `ps aux`), non-zero exit indicates a real error.
     if (result.exitCode !== 0 && !filter) {
       throw new Error(`Failed to list processes: ${result.stderr}`);
     }

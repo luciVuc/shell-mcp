@@ -494,7 +494,7 @@ There are two ways to configure shell-mcp with Claude Desktop:
      "mcpServers": {
        "shell": {
          "command": "node",
-         "args": ["/absolute/path/to/shell-mcp/dist/server.js"],
+         "args": ["/absolute/path/to/shell-mcp/dist/main.js"],
          "env": {
            "SANDBOX_MODE": "false",
            "COMMAND_TIMEOUT": "30000"
@@ -574,7 +574,7 @@ from mcp.client.stdio import stdio_client
 # Connect to the MCP server
 server_params = StdioServerParameters(
     command="node",
-    args=["/path/to/shell-mcp/dist/server.js"],
+    args=["/path/to/shell-mcp/dist/main.js"],
     env={"SANDBOX_MODE": "true"}
 )
 
@@ -602,7 +602,7 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 // Create MCP client
 const transport = new StdioClientTransport({
   command: "node",
-  args: ["/path/to/shell-mcp/dist/server.js"],
+  args: ["/path/to/shell-mcp/dist/main.js"],
   env: { SANDBOX_MODE: "true" },
 });
 
