@@ -2,13 +2,27 @@ import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import { ShellExecutor } from "@/executors/shellExecutor";
 import os from "os";
 
+/**
+ * MCP tool handler that returns cross-platform system information
+ * including CPU, memory, disk usage, uptime, and OS details.
+ */
 export class SystemInfoTool {
-  constructor(private executor: ShellExecutor) {}
+  /** @param executor - Used for platform-specific disk-usage commands. */
+  constructor(private readonly executor: ShellExecutor) {}
 
+  /** Return the MCP tool definition for `getSystemInfo`. */
   definition(): Tool {
     return {
       name: "getSystemInfo",
-      description: "Get system information (CPU, memory, disk, OS)",
+      description:
+        "Retrieve comprehensive system information about the host machine. " +
+        "Returns a structured text report containing: OS platform, type, and release version; " +
+        "CPU model, speed (MHz), and core count; total, free, and used memory with percentage; " +
+        "disk usage (via `df -h` on Unix or `wmic` on Windows); system uptime in days/hours/minutes; " +
+        "and the machine hostname. " +
+        "This tool takes no parameters. " +
+        "Use it to assess available resources, diagnose environment issues, " +
+        "or gather context about the system your commands will run on.",
       inputSchema: {
         type: "object",
         properties: {},
@@ -17,6 +31,11 @@ export class SystemInfoTool {
     };
   }
 
+  /**
+   * Gather and format system information.
+   *
+   * @param _args - Unused; the tool takes no input parameters.
+   */
   async handle(_args: Record<string, unknown>): Promise<{
     content: Array<{ type: string; text: string }>;
   }> {

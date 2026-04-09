@@ -22,12 +22,17 @@ const VERSION = packageJson.version;
 
 const logger = new Logger("ShellMCP");
 
+/**
+ * MCP server that exposes shell-command execution and system-operations
+ * tools over the stdio JSON-RPC transport.
+ */
 export class ShellMCPServer {
-  private server: Server;
-  private shellExecutor: ShellExecutor;
-  private toolRegistry: ToolRegistry;
-  private config: IServerConfig;
+  private readonly server: Server;
+  private readonly shellExecutor: ShellExecutor;
+  private readonly toolRegistry: ToolRegistry;
+  private readonly config: IServerConfig;
 
+  /** @param config - Server and executor configuration. */
   constructor(config: IServerConfig) {
     this.config = config;
     this.server = new Server(
@@ -52,6 +57,7 @@ export class ShellMCPServer {
     this.setupHandlers();
   }
 
+  /** Wire up the MCP `tools/list` and `tools/call` request handlers. */
   private setupHandlers(): void {
     this.server.setRequestHandler(ListToolsRequestSchema, async () => {
       logger.info("Listing available tools");
@@ -74,6 +80,7 @@ export class ShellMCPServer {
     });
   }
 
+  /** Connect to the stdio transport and start accepting requests. */
   async run(): Promise<void> {
     try {
       const transport = new StdioServerTransport();

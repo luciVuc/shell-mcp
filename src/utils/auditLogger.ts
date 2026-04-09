@@ -1,27 +1,48 @@
 import { appendFile, mkdir } from "fs/promises";
-import { join, dirname } from "path";
-import { existsSync } from "fs";
+import { dirname } from "path";
+import { join } from "path";
 import { IAuditEntry } from "@/types";
 
+/**
+ * Append-only audit logger that writes tool invocations as JSON-Lines to disk.
+ *
+ * Sensitive argument values (passwords, tokens, etc.) are automatically
+ * redacted before being persisted. Logging is gated by the `AUDIT_LOG`
+ * environment variable (or the `enabled` constructor option).
+ *
+ * Failures to write are caught and reported to `stderr` so they never
+ * interrupt normal server operation.
+ */
 export class AuditLogger {
-  private logPath: string;
-  private enabled: boolean;
+  private readonly logPath: string;
+  private readonly enabled: boolean;
+  /** Tracks whether the log directory has already been created. */
+  private dirEnsured = false;
 
+  /**
+   * @param config - Optional overrides for the log file path and enabled flag.
+   */
   constructor(config?: { logPath?: string; enabled?: boolean }) {
     this.logPath = config?.logPath ?? join(process.cwd(), "logs", "audit.log");
     this.enabled = config?.enabled ?? process.env.AUDIT_LOG === "true";
   }
 
+  /**
+   * Persist a raw audit entry to the log file.
+   *
+   * @param entry - The audit entry to write.
+   */
   async log(entry: IAuditEntry): Promise<void> {
     if (!this.enabled) {
       return;
     }
 
     try {
-      // Ensure directory exists
-      const dir = dirname(this.logPath);
-      if (!existsSync(dir)) {
+      // Ensure directory exists (cached after first success)
+      if (!this.dirEnsured) {
+        const dir = dirname(this.logPath);
         await mkdir(dir, { recursive: true });
+        this.dirEnsured = true;
       }
 
       // Format log entry as JSON line
@@ -39,6 +60,15 @@ export class AuditLogger {
     }
   }
 
+  /**
+   * Convenience wrapper that builds an {@link IAuditEntry} from a tool call
+   * and writes it to the log.
+   *
+   * @param tool      - Name of the tool invoked.
+   * @param args      - Raw arguments (will be sanitized).
+   * @param startTime - `Date.now()` value captured before the call.
+   * @param result    - Success/failure status with optional error and exit code.
+   */
   async logToolCall(
     tool: string,
     args: Record<string, unknown>,
@@ -59,7 +89,10 @@ export class AuditLogger {
   }
 
   /**
-   * Sanitize args to avoid logging sensitive data
+   * Sanitize arguments to prevent sensitive data from being written to disk.
+   *
+   * Keys whose names contain words like "password", "token", or "secret"
+   * are replaced with `[REDACTED]`. Very long string values are truncated.
    */
   private sanitizeArgs(args: Record<string, unknown>): Record<string, unknown> {
     const sanitized: Record<string, unknown> = {};
@@ -80,11 +113,13 @@ export class AuditLogger {
     return sanitized;
   }
 
+  /** Whether audit logging is active. */
   isEnabled(): boolean {
     return this.enabled;
   }
 }
 
+/** Singleton audit logger instance used by the tool registry. */
 export const auditLogger = new AuditLogger();
 
 export default AuditLogger;

@@ -2,20 +2,39 @@ import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import { ShellExecutor } from "@/executors/shellExecutor";
 import { listProcessesSchema, validateArgs } from "@/utils/validation";
 
+/**
+ * MCP tool handler for listing running processes.
+ *
+ * An optional alphanumeric filter is passed through `grep` to narrow results.
+ * The filter is validated with a strict regex to prevent shell injection.
+ */
 export class ProcessTool {
-  constructor(private executor: ShellExecutor) {}
+  /** @param executor - The shell executor used to run `ps aux`. */
+  constructor(private readonly executor: ShellExecutor) {}
 
+  /** Return the MCP tool definition for `listProcesses`. */
   definition(): Tool {
     return {
       name: "listProcesses",
-      description: "List running processes, optionally filtered by name or pattern",
+      description:
+        "List running processes on the host system using `ps aux`, optionally filtered by name. " +
+        "Without a filter, returns all running processes. " +
+        "With a filter, returns only processes whose command line matches the given pattern. " +
+        "Output format is standard `ps aux` columns: USER, PID, %CPU, %MEM, VSZ, RSS, TTY, STAT, START, TIME, COMMAND. " +
+        "Use this to check if a service is running, find process IDs, monitor resource usage, " +
+        "or verify that a background task started successfully. " +
+        "If no processes match the filter, returns 'No processes found matching filter' instead of an error.",
       inputSchema: {
         type: "object",
         properties: {
           filter: {
             type: "string",
             description:
-              "Optional filter pattern (alphanumeric, spaces, dots, dashes, underscores only)",
+              "Optional text pattern to filter processes by name or command line. " +
+              "Only alphanumeric characters, spaces, dots, dashes, and underscores are allowed " +
+              "(max 100 characters). Special characters are rejected to prevent shell injection. " +
+              "Examples: `node`, `python3`, `my-app`, `nginx`. " +
+              "Omit this parameter to list all processes.",
           },
         },
         additionalProperties: false,
@@ -23,6 +42,11 @@ export class ProcessTool {
     };
   }
 
+  /**
+   * List processes, optionally filtering by name.
+   *
+   * @param args - May contain an optional `filter` string.
+   */
   async handle(args: Record<string, unknown>): Promise<{
     content: Array<{ type: string; text: string }>;
   }> {

@@ -5,8 +5,14 @@ import { IShellExecutorConfig, IExecutionResult } from "@/types";
 
 const execAsync = promisify(exec);
 
-// Patterns that are always blocked (catastrophic system damage)
-const ALWAYS_BLOCKED_PATTERNS = [
+/** Maximum output buffer size (10 MB). */
+const MAX_OUTPUT_BYTES = 10 * 1024 * 1024;
+
+/**
+ * Shell command patterns that are **always** blocked because they can cause
+ * catastrophic, unrecoverable system damage.
+ */
+const ALWAYS_BLOCKED_PATTERNS: readonly string[] = [
   "rm -rf /",
   "rm -fr /",
   "mkfs",
@@ -16,8 +22,12 @@ const ALWAYS_BLOCKED_PATTERNS = [
   "> /dev/nvme",
 ];
 
-// Additional patterns blocked in sandbox mode
-const SANDBOX_BLOCKED_PATTERNS = [
+/**
+ * Additional patterns blocked when the executor is running in sandbox mode.
+ * These cover destructive file ops, network access, process control,
+ * package managers, and other risky shell idioms.
+ */
+const SANDBOX_BLOCKED_PATTERNS: readonly string[] = [
   // Destructive file operations
   "rm -rf",
   "rm -fr",
@@ -69,17 +79,33 @@ const SANDBOX_BLOCKED_PATTERNS = [
   "rsync",
 ];
 
-// Sudo-related patterns - blocked unless ALLOW_SUDO=true
-const SUDO_PATTERNS = ["sudo"];
+/**
+ * Patterns that require explicit `ALLOW_SUDO=true` to execute.
+ */
+const SUDO_PATTERNS: readonly string[] = ["sudo"];
 
+/**
+ * Executes shell commands with configurable sandboxing, rate limiting,
+ * timeout handling, and optional sudo support.
+ *
+ * Security controls:
+ * - Always-blocked catastrophic patterns (e.g. `rm -rf /`).
+ * - Sandbox mode blocks network, package-management, and process-control commands.
+ * - Sudo disabled by default; requires explicit opt-in via `ALLOW_SUDO`.
+ * - Rate limiting (default 60 req/min) to prevent abuse.
+ * - Output capped at 10 MB to avoid memory exhaustion.
+ */
 export class ShellExecutor {
-  private logger: Logger;
-  private timeout: number;
-  private sandboxed: boolean;
-  private rateLimiter: RateLimiter;
-  private allowSudo: boolean;
-  private sudoPassword: string | undefined;
+  private readonly logger: Logger;
+  private readonly timeout: number;
+  private readonly sandboxed: boolean;
+  private readonly rateLimiter: RateLimiter;
+  private readonly allowSudo: boolean;
+  private readonly sudoPassword: string | undefined;
 
+  /**
+   * @param config - Shell executor configuration including sandbox mode, timeout, and sudo settings.
+   */
   constructor(config: IShellExecutorConfig) {
     this.logger = new Logger("ShellExecutor");
     this.timeout = config.timeout;
@@ -101,11 +127,21 @@ export class ShellExecutor {
     }
   }
 
+  /**
+   * Check whether a command string starts with `sudo`.
+   */
   private isSudoCommand(command: string): boolean {
     const trimmed = command.trim().toLowerCase();
     return trimmed.startsWith("sudo ");
   }
 
+  /**
+   * Validate a command against the rate limiter, the always-blocked list,
+   * sudo restrictions, and (if active) sandbox-mode restrictions.
+   *
+   * @param command - The raw shell command to validate.
+   * @throws {Error} If the command is empty, rate-limited, or matches a blocked pattern.
+   */
   private validateCommand(command: string): void {
     // Check rate limit first
     this.rateLimiter.checkOrThrow("exec");
@@ -219,6 +255,15 @@ export class ShellExecutor {
     });
   }
 
+  /**
+   * Execute a shell command and return the aggregated result.
+   *
+   * Sudo commands are routed through {@link executeSudo} when `ALLOW_SUDO` is
+   * enabled and the command starts with `sudo`.
+   *
+   * @param command - The shell command to execute.
+   * @returns The execution result containing stdout, stderr, exit code, and timeout flag.
+   */
   async execute(command: string): Promise<IExecutionResult> {
     this.validateCommand(command);
 
@@ -267,6 +312,16 @@ export class ShellExecutor {
     }
   }
 
+  /**
+   * Execute a shell command and stream its stdout chunks to a callback.
+   *
+   * Output is capped at {@link MAX_OUTPUT_BYTES} (10 MB) to prevent memory
+   * exhaustion. When the cap is reached the child process is terminated.
+   *
+   * @param command - The shell command to run.
+   * @param onData  - Called with each stdout chunk as it arrives.
+   * @returns The aggregated execution result.
+   */
   async executeWithStreaming(
     command: string,
     onData: (chunk: string) => void
@@ -281,6 +336,7 @@ export class ShellExecutor {
 
       let stdout = "";
       let stderr = "";
+      let outputBytes = 0;
 
       const timeoutHandle = setTimeout(() => {
         child.kill("SIGTERM");
@@ -288,6 +344,12 @@ export class ShellExecutor {
 
       child.stdout?.on("data", (data) => {
         const chunk = data.toString();
+        outputBytes += Buffer.byteLength(chunk);
+        if (outputBytes > MAX_OUTPUT_BYTES) {
+          child.kill("SIGTERM");
+          stderr += "\nOutput exceeded maximum size limit and was truncated.";
+          return;
+        }
         stdout += chunk;
         onData(chunk);
       });
@@ -320,6 +382,10 @@ export class ShellExecutor {
     });
   }
 
+  /**
+   * Return a human-readable string describing the current execution mode
+   * (e.g. `"sandboxed"`, `"sudo-enabled"`, or `"unrestricted"`).
+   */
   getExecutionMode(): string {
     const modes = [];
     if (this.sandboxed) modes.push("sandboxed");

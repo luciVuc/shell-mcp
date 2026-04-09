@@ -1,14 +1,32 @@
 import { Logger } from "./logger";
 import { IRateLimiterConfig, IRequestRecord } from "@/types";
 
+/**
+ * Sliding-window rate limiter that tracks request counts per key.
+ *
+ * Each key (e.g. tool name, client ID) gets its own independent window.
+ * Old entries are automatically purged every `windowMs` to avoid unbounded
+ * memory growth.
+ */
 export class RateLimiter {
-  private logger: Logger;
-  private config: IRateLimiterConfig;
-  private requests: Map<string, IRequestRecord> = new Map();
+  private readonly logger: Logger;
+  private readonly config: IRateLimiterConfig;
+  private readonly requests: Map<string, IRequestRecord> = new Map();
+  private cleanupTimer: ReturnType<typeof setInterval> | undefined;
 
+  /**
+   * @param config - Maximum requests and window duration.
+   */
   constructor(config: IRateLimiterConfig) {
     this.logger = new Logger("RateLimiter");
     this.config = config;
+
+    // Auto-cleanup expired entries to prevent memory leaks.
+    this.cleanupTimer = setInterval(() => this.cleanup(), this.config.windowMs);
+    // Allow the process to exit even if the timer is active.
+    if (this.cleanupTimer.unref) {
+      this.cleanupTimer.unref();
+    }
   }
 
   /**
@@ -81,7 +99,8 @@ export class RateLimiter {
   }
 
   /**
-   * Clean up expired entries (call periodically to prevent memory leaks)
+   * Purge expired entries from the request map to prevent memory leaks.
+   * Called automatically by the internal cleanup timer.
    */
   cleanup(): void {
     const now = Date.now();
@@ -91,13 +110,17 @@ export class RateLimiter {
       }
     }
   }
-}
 
-// Default rate limiter for command execution
-// 60 commands per minute by default
-export const defaultRateLimiter = new RateLimiter({
-  maxRequests: 60,
-  windowMs: 60 * 1000,
-});
+  /**
+   * Stop the automatic cleanup timer. Call this during graceful shutdown
+   * or in tests to avoid leaked timers.
+   */
+  dispose(): void {
+    if (this.cleanupTimer) {
+      clearInterval(this.cleanupTimer);
+      this.cleanupTimer = undefined;
+    }
+  }
+}
 
 export default RateLimiter;
